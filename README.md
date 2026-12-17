@@ -107,6 +107,44 @@ The default sensor accuracy is $q = 0.8$.
 Measurement errors are assumed to be conditionally independent
 across time steps given the target states.
 
+## Bayesian Filtering
+
+The target position is estimated using a discrete Bayesian filter.
+The filter maintains a probability distribution over all possible
+target positions, referred to as the belief.
+
+At each time step, the belief is updated in two stages.
+
+### Prediction
+
+The previous belief is propagated through the transition model.
+
+$$
+\bar{b}_t = b_{t-1}P
+$$
+
+The resulting distribution represents the predicted target position
+before receiving a new measurement.
+
+### Measurement Update
+
+After selecting a sensor and receiving a measurement $y_t$,
+the predicted belief is updated using Bayes' rule.
+
+$$
+b_t(x) =
+\frac{P(y_t \mid x, a_t)\bar{b}_t(x)}
+{\sum_{x'} P(y_t \mid x', a_t)\bar{b}_t(x')}
+$$
+
+The likelihood is obtained from the observation matrix of the
+selected sensor. The denominator normalizes the resulting distribution
+so that its probabilities sum to one.
+
+The same filtering procedure is used for all sensor selection
+strategies, allowing their performance to be compared under
+identical estimation conditions.
+
 ## Research Questions
 
 - Does maximizing expected information gain improve tracking accuracy?
