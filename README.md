@@ -31,6 +31,34 @@ At each time step, only one of two sensors can be selected.
 
 The sensor must be selected before observing its measurement.
 
+## Target Motion Model
+
+The target follows a discrete-time symmetric random walk.
+At each time step, it attempts to move with probability $p$,
+choosing either direction with equal probability.
+
+| Transition | Probability |
+|------------|-------------|
+| Move left | $p/2$ |
+| Remain stationary | $1-p$ |
+| Move right | $p/2$ |
+
+The positions $-1$ and $+1$ are treated as adjacent states,
+allowing the target to cross the reference point in one time step.
+
+At the boundaries, an attempted movement outside the state space
+leaves the target at its current position.
+
+The transition matrix is defined as
+
+$$
+P_{ij} = P(X_{t+1} = s_j \mid X_t = s_i)
+$$
+
+The default movement probability is $p = 0.2$.
+This parameter is varied in the experiments to investigate
+the effect of target mobility on sensor selection.
+
 ## Research Questions
 
 - Does maximizing expected information gain improve tracking accuracy?
