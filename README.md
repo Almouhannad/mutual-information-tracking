@@ -52,6 +52,45 @@ under different sensor reliabilities and target transition probabilities.
 The analysis will consider both estimation accuracy and posterior
 uncertainty.
 
+## Installation
+
+The project uses Conda to manage its Python environment.
+All direct dependencies are specified in `environment.yml`
+with pinned versions.
+
+### Create the environment
+
+Run the following commands from the repository root.
+
+```bash
+conda env create -f environment.yml
+conda activate mi-tracking
+```
+
+### Register the Jupyter kernel
+
+```bash
+python -m ipykernel install --user \
+    --name mi-tracking \
+    --display-name "Python (mi-tracking)"
+```
+
+### Launch JupyterLab
+
+```bash
+jupyter lab
+```
+
+Select the `Python (mi-tracking)` kernel when opening a notebook.
+
+### Update the environment
+
+After modifying `environment.yml`, update the existing environment.
+
+```bash
+conda env update -n mi-tracking -f environment.yml --prune
+```
+
 ## Reproducibility
 
 Experiments will use explicit random seeds and shared simulation
