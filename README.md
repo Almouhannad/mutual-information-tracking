@@ -59,6 +59,54 @@ The default movement probability is $p = 0.2$.
 This parameter is varied in the experiments to investigate
 the effect of target mobility on sensor selection.
 
+## Sensor Observation Models
+
+Each sensor is described by an observation matrix. Rows represent
+target states, and columns represent possible sensor measurements.
+
+For a selected sensor $a$, the observation probabilities are defined as
+
+$$
+B^{(a)}_{ij} = P(Y_t = y_j \mid X_t = s_i, A_t = a)
+$$
+
+### Distance Sensor
+
+The distance sensor provides an exact measurement of the absolute
+position of the target.
+
+$$
+Y_D = |X_t|
+$$
+
+The possible measurements are $\{1, 2, 3, 4, 5\}$, resulting in a
+$10 \times 5$ observation matrix.
+
+Although the measurement is noise-free, symmetric positions produce
+identical observations. Consequently, the sensor cannot directly
+determine which side of the reference point the target occupies.
+
+### Acoustic Sensor
+
+The acoustic sensor reports the side of the reference point occupied
+by the target. Its possible measurements are $-1$ (left) and $+1$ (right).
+
+The probability of reporting the correct side is denoted by $q$.
+
+$$
+P(Y_A = y \mid X_t = x) =
+\begin{cases}
+q & \text{if } y = \operatorname{sign}(x) \\
+1-q & \text{otherwise}
+\end{cases}
+$$
+
+The observation matrix has dimensions $10 \times 2$.
+The default sensor accuracy is $q = 0.8$.
+
+Measurement errors are assumed to be conditionally independent
+across time steps given the target states.
+
 ## Research Questions
 
 - Does maximizing expected information gain improve tracking accuracy?
