@@ -136,3 +136,110 @@ def plot_tracking(results: pd.DataFrame):
         )
 
     plt.close(fig)
+
+def plot_monte_carlo(
+    accuracy: pd.DataFrame,
+    mi: pd.DataFrame,
+):
+    """Visualize accuracy distributions and paired policy differences."""
+
+    FIGURES_DIR.mkdir(parents=True, exist_ok=True)
+
+    colors = {
+        "greedy_mi": "#2471A3",
+        "alternating": "#148F77",
+        "greedy_map": "#D35400",
+    }
+
+    fig, axes = plt.subplots(
+        1, 2,
+        figsize=(11, 4.5),
+        layout="constrained",
+    )
+
+    # Panel A: Empirical accuracy distributions
+    ax = axes[0]
+
+    for policy, name in POLICY_NAMES.items():
+        ax.ecdf(
+            100 * accuracy[policy],
+            label=name,
+            color=colors[policy],
+            linewidth=1.8,
+        )
+
+    ax.set_title(
+        "(a) Tracking accuracy distribution",
+        loc="left",
+        fontsize=11,
+    )
+
+    ax.set_xlabel("Tracking accuracy (%)")
+    ax.set_ylabel("Cumulative probability")
+    ax.set_xlim(0, 100)
+    ax.set_ylim(0, 1.02)
+
+    ax.legend(frameon=False, loc="upper left")
+
+    # Panel B: Paired differences
+    ax = axes[1]
+
+    delta_mi = mi["alternating"] - mi["greedy_mi"]
+
+    delta_accuracy = 100 * (
+        accuracy["alternating"] - accuracy["greedy_mi"]
+    )
+
+    ax.scatter(
+        delta_mi,
+        delta_accuracy,
+        s=14,
+        color="#2471A3",
+        alpha=0.3,
+        edgecolors="none",
+    )
+
+    ax.scatter(
+        delta_mi.mean(),
+        delta_accuracy.mean(),
+        marker="X",
+        s=95,
+        color="#C0392B",
+        edgecolors="white",
+        linewidths=0.7,
+        label="Mean difference",
+        zorder=3,
+    )
+
+    ax.axhline(0, color="gray", linestyle="--", linewidth=0.9)
+    ax.axvline(0, color="gray", linestyle="--", linewidth=0.9)
+
+    ax.set_title(
+        "(b) Alternating - Greedy MI",
+        loc="left",
+        fontsize=11,
+    )
+
+    ax.set_xlabel("Mean MI difference (bits per step)")
+    ax.set_ylabel("Accuracy difference (percentage points)")
+
+    ax.set_xlim(right=0.015)
+    ax.set_ylim(bottom=-3)
+
+    ax.legend(frameon=False, loc="upper right")
+
+    for ax in axes:
+        ax.grid(alpha=0.2)
+        ax.set_axisbelow(True)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        ax.tick_params(labelsize=9)
+
+    for extension in ("png", "pdf"):
+        fig.savefig(
+            FIGURES_DIR / f"monte_carlo.{extension}",
+            dpi=200,
+            bbox_inches="tight",
+        )
+
+    plt.close(fig)
