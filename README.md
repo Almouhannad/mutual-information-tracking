@@ -273,7 +273,7 @@ trajectories were simulated.
 | Strategy | Mean accuracy | Mean MI (bits) |
 |---|---:|---:|
 | Greedy MI | 50.10% | 0.7567 |
-| Alternating | 85.30% | 0.5959 |
+| Alternating | 85.29% | 0.5959 |
 | Greedy MAP | 80.02% | 0.7534 |
 
 ![Monte Carlo comparison](results/figures/monte_carlo.png)
@@ -282,8 +282,8 @@ Alternating achieved higher tracking accuracy and lower mean
 mutual information than Greedy MI on every simulated trajectory
 under the default parameters.
 
-The mean accuracy improvement was 35.20 percentage points,
-with an approximate 95% confidence interval of [34.69, 35.72]
+The mean accuracy improvement was 35.19 percentage points,
+with an approximate 95% confidence interval of [34.68, 35.70]
 percentage points.
 
 ## Experiments

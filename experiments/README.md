@@ -154,90 +154,90 @@ The results describe a single realization of the stochastic
 process. Monte Carlo simulations are required to assess the
 average performance and variability of each strategy.
 
-## 3. Monte Carlo Simulation
+## 3. Monte Carlo simulation
 
-### Objective
+We compared the three policies on 1,000 trajectories of 100 steps each.
+The initial belief was uniform. The movement attempt probability was
+$p=0.2$ and the acoustic sensor accuracy was $q=0.8$.
 
-Evaluate the average performance and reliability of the three
-sensor selection strategies across independent target trajectories.
+### Reproduce the results
 
-### Execution
-
-Generate the simulation results.
+Run these commands from the repository root.
 
 ```bash
 python -m experiments.monte_carlo
-```
-
-Compute paired statistics and generate the figures.
-
-```bash
 python -m experiments.analyze_monte_carlo
 ```
 
-The statistical analysis uses the saved simulation results and
-can be repeated without rerunning the simulations.
+The second command reads the saved results. It can be run separately
+to regenerate the statistics and the figure.
 
-### Experimental Setup
+### How the policies were compared
 
-| Parameter | Value |
-|---|---:|
-| Independent trajectories | 1,000 |
-| Time steps per trajectory | 100 |
-| Movement probability | 0.2 |
-| Acoustic sensor accuracy | 0.8 |
-| Random seeds | 43-1042 |
-| Initial belief | Uniform |
+Each seed from 43 through 1042 defines one scenario. Within a scenario,
+all three policies share the target trajectory, potential acoustic
+observations and random numbers used to break MAP ties. Each policy
+only receives the measurements it selects.
 
-Each policy is evaluated on the same set of target trajectories,
-acoustic noise samples and MAP tie-breaking samples.
+When estimating the position, states whose posterior probabilities
+are within $10^{-12}$ of the maximum are treated as tied. A shared
+uniform random draw selects among the tied states. For sensor selection,
+equal scores favor the distance sensor.
+
+Accuracy is the fraction of time steps at which the estimated position
+equals the true position. Each trajectory contributes one accuracy
+value per policy. The longest side error is the largest number of
+consecutive steps for which the estimated and true positions have
+opposite signs.
 
 ### Results
 
 | Metric | Greedy MI | Alternating | Greedy MAP |
 |---|---:|---:|---:|
-| Mean accuracy | 50.10% | 85.30% | 80.02% |
-| Standard deviation | 4.87% | 6.89% | 28.55% |
-| Median accuracy | 50.00% | 87.00% | 94.00% |
+| Mean accuracy | 50.10% | 85.29% | 80.02% |
+| Standard deviation of accuracy (percentage points) | 4.87 | 6.82 | 28.55 |
+| Median accuracy | 50% | 87% | 94% |
 | Mean expected accuracy | 50.00% | 85.13% | 80.13% |
-| Mean MI (bits) | 0.7567 | 0.5959 | 0.7534 |
+| Mean mutual information (bits per step) | 0.7567 | 0.5959 | 0.7534 |
 | Mean posterior entropy (bits) | 1.0000 | 0.5997 | 0.7303 |
 | Distance sensor usage | 100.00% | 50.00% | 90.94% |
-| Mean longest side error (steps) | 5.92 | 3.50 | 15.71 |
+| Mean longest side error (steps) | 5.92 | 3.25 | 15.71 |
 
-![Monte Carlo results](../results/figures/monte_carlo.png)
+![Accuracy distributions and paired differences](../results/figures/monte_carlo.png)
 
-The left panel shows the empirical cumulative distribution of
-tracking accuracy across trajectories.
+The left panel shows the distribution of trajectory accuracy. In the
+right panel, each point gives the differences between Alternating and
+Greedy MI on one shared trajectory. The red marker shows the mean.
 
-The right panel compares Alternating with Greedy MI on each
-shared trajectory. Each point represents one simulation scenario.
-The red marker indicates the mean paired difference.
+Alternating achieved higher accuracy and lower mean mutual information
+than Greedy MI on all 1,000 trajectories. Each policy evaluates mutual
+information under its own predicted belief, which depends on its past
+sensor choices. These results show that maximizing immediate information
+gain does not guarantee the highest tracking accuracy.
 
-### Paired Statistical Comparison
+### Paired comparisons
 
-Accuracy differences were computed separately for each shared
-trajectory. Approximate 95% confidence intervals were calculated
-using the standard error of the paired differences.
+For each trajectory, we subtracted the accuracy of the second policy
+from that of the first. We used the sample standard deviation of these
+differences, $s_D$, to estimate a 95% confidence interval for the mean
+difference.
 
 $$
-\bar{D} \pm 1.96 \frac{s_D}{\sqrt{N}}
+\bar D \pm 1.96 \frac{s_D}{\sqrt{1000}}
 $$
 
-Here, $D$ represents the difference in tracking accuracy between
-two policies, and $N$ is the number of independent trajectories.
+Differences and intervals are in percentage points. The intervals
+describe Monte Carlo uncertainty in the mean for each comparison.
 
-All differences are expressed in percentage points.
+| Comparison | Mean difference | Approx. 95% interval | Wins | Ties | Losses |
+|---|---:|---:|---:|---:|---:|
+| Alternating − Greedy MI | +35.191 | [34.683, 35.699] | 1,000 | 0 | 0 |
+| Greedy MAP − Greedy MI | +29.926 | [28.134, 31.718] | 857 | 2 | 141 |
+| Alternating − Greedy MAP | +5.265 | [3.550, 6.980] | 277 | 10 | 713 |
 
-| Comparison | Mean difference | 95% confidence interval |
-|---|---:|---:|
-| Alternating - Greedy MI | +35.20 | [34.69, 35.72] |
-| Greedy MAP - Greedy MI | +29.93 | [28.13, 31.72] |
-| Alternating - Greedy MAP | +5.28 | [3.59, 6.96] |
+### Tracking reliability
 
-### Tracking Reliability
-
-| Event | Greedy MI | Alternating | Greedy MAP |
+| Number of trajectories | Greedy MI | Alternating | Greedy MAP |
 |---|---:|---:|---:|
 | Perfect tracking | 0 | 0 | 104 |
 | Zero accuracy | 0 | 0 | 23 |
@@ -245,36 +245,119 @@ All differences are expressed in percentage points.
 | At least 50 consecutive side errors | 0 | 0 | 116 |
 | At least 90 consecutive side errors | 0 | 0 | 62 |
 
-Greedy MAP achieved the highest median accuracy and outperformed
-Alternating on 714 of the 1,000 trajectories.
+Greedy MAP beat Alternating on 713 trajectories by an average of
+8.38 percentage points. Alternating won on 277 trajectories by an
+average of 40.57 points. These larger margins explain why Alternating
+achieved higher mean accuracy even though Greedy MAP won more often.
 
-However, its occasional prolonged estimation errors substantially
-reduced its mean accuracy. Alternating achieved higher average
-accuracy with considerably lower variability.
+### Data
 
-### Key Findings
+- [Per-trajectory metrics](../results/tables/monte_carlo_runs.csv)
+- [Summary statistics](../results/tables/monte_carlo_summary.csv)
+- [Paired comparisons](../results/tables/paired_comparisons.csv)
+- [Trajectory statistics](../results/tables/trajectory_statistics.csv)
 
-- Greedy MI achieved the highest mean mutual information and the
-  lowest mean tracking accuracy.
+## 4. Sensitivity analysis
 
-- Alternating achieved higher accuracy and lower mean mutual
-  information than Greedy MI on all 1,000 simulated trajectories.
+We varied the movement attempt probability $p$ and acoustic accuracy
+$q$ to see when the preferred sensor and the ranking of policies change.
 
-- Greedy MAP frequently achieved excellent accuracy but was
-  vulnerable to persistent errors in estimating the target's side.
-
-- Mean expected accuracy closely matched empirical accuracy for
-  all three policies across the complete set of simulations.
-
-These results apply to the specified motion model and sensor
-reliability. The influence of these parameters is investigated
-through sensitivity analysis.
-
-### Output Files
-
-| File | Description |
+| Parameter | Values |
 |---|---|
-| [monte_carlo_runs.csv](../results/tables/monte_carlo_runs.csv) | Per-trajectory performance metrics |
-| [monte_carlo_summary.csv](../results/tables/monte_carlo_summary.csv) | Aggregate performance statistics |
-| [paired_comparisons.csv](../results/tables/paired_comparisons.csv) | Paired accuracy differences and confidence intervals |
-| [trajectory_statistics.csv](../results/tables/trajectory_statistics.csv) | Tracking reliability statistics |
+| Movement probability | 0.05, 0.10, 0.20, 0.40, 0.60 |
+| Acoustic accuracy | 0.50, 0.60, 0.70, 0.80, 0.87, 0.88, 0.90, 0.95, 0.99, 1.00 |
+| Trajectories per setting | 1,000 |
+| Steps per trajectory | 100 |
+| Seeds | 1043–2042 |
+
+The same 1,000 seeds were reused across the 50 settings. This gives
+50,000 scenario evaluations and 150,000 policy results. Changing the
+movement probability can change the trajectory generated from a given
+seed. The default setting also appears in this grid, with a different
+set of seeds from Section 3.
+
+### Reproduce the results
+
+```bash
+python -m experiments.sensitivity
+python -m experiments.plot_sensitivity
+```
+
+The plotting command only reads the saved sensitivity summary.
+
+### Tracking accuracy
+
+![Mean tracking accuracy across the parameter grid](../results/figures/sensitivity_accuracy.png)
+
+Each cell gives the mean tracking accuracy in percent. All three
+panels use the same color scale. The columns represent the tested
+values of $q$, which are unevenly spaced.
+
+At $q=0.80$, Alternating achieved 85.07% accuracy at $p=0.20$, compared
+with 78.18% for Greedy MAP. At $p=0.60$, Greedy MAP achieved 74.49%
+and Alternating achieved 66.90%. The ranking therefore depends on
+target mobility.
+
+### Sensor selection and policy ranking
+
+![Highest observed mean accuracy and Greedy MI sensor usage](../results/figures/sensitivity_policies.png)
+
+The upper panel identifies the highest observed mean accuracy using
+unrounded values. MI denotes Greedy MI, ALT denotes Alternating, and
+MAP denotes Greedy MAP. The nine ties are between the two greedy
+policies.
+
+| Highest observed mean accuracy | Settings |
+|---|---:|
+| Alternating | 24 |
+| Greedy MAP | 15 |
+| Greedy MI | 2 |
+| Tie | 9 |
+
+The ranking is descriptive. In the two settings where Greedy MI ranked
+first alone, its margins over Greedy MAP were only 0.009 and 0.010
+percentage points. Such small differences should be interpreted with
+caution.
+
+### When does Greedy MI use only distance measurements?
+
+Let $H_2$ denote binary entropy in bits. With a uniform initial belief,
+Greedy MI selects distance first. As long as only distances have been
+observed, the belief remains symmetric and the acoustic sensor provides
+$1-H_2(q)$ bits.
+
+After a distance measurement, the smallest entropy of the next distance
+occurs at distance 1 or 5. At either boundary the probabilities of the
+two possible distances are $1-p/2$ and $p/2$. Because the distance sensor
+is deterministic, this entropy is also its mutual information.
+
+Greedy MI therefore continues to select distance whenever
+
+$$
+H_2(p/2) \geq 1-H_2(q).
+$$
+
+The red line in the lower panel separates the tested settings that
+satisfy this condition on the left from those in which an acoustic
+measurement can be selected on the right. Greedy MI used only distance
+measurements in all 28 settings satisfying the condition. Acoustic
+measurements were observed in each of the other 22 settings.
+
+At $p=0.20$, increasing $q$ from 0.87 to 0.88 crossed the theoretical
+threshold of approximately 0.8794. Acoustic usage rose from 0% to
+2.292% of time steps, and mean Greedy MI accuracy rose from 49.671%
+to 71.896%. Occasional side measurements can influence later estimates
+because the filter retains information from previous observations.
+
+### Symmetry check
+
+At $q=0.50$, the acoustic measurement is independent of the target's
+side. Across all five movement probabilities and 1,000 seeds, the three
+policies agreed on the length of the longest wrong-side interval for
+every matched scenario. Their position accuracies can still differ
+because the policies observe distance at different times.
+
+### Data
+
+- [Per-trajectory sensitivity results](../results/tables/sensitivity_runs.csv)
+- [Sensitivity summary](../results/tables/sensitivity_summary.csv)
