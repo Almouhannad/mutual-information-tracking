@@ -214,6 +214,12 @@ under different sensor reliabilities and target transition probabilities.
 The analysis will consider both estimation accuracy and posterior
 uncertainty.
 
+## Experiments
+
+Detailed experimental setups, execution instructions, results,
+and interpretations are available in the
+[Experiments README](experiments/README.md).
+
 ## Installation
 
 The project uses Conda to manage its Python environment.
