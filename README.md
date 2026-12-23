@@ -145,6 +145,54 @@ The same filtering procedure is used for all sensor selection
 strategies, allowing their performance to be compared under
 identical estimation conditions.
 
+## Information-Theoretic Sensor Selection
+
+### Shannon Entropy
+
+The uncertainty of a probability distribution is quantified using
+Shannon entropy.
+
+$$
+H(X) = -\sum_x p(x)\log_2 p(x)
+$$
+
+Entropy is measured in bits. For the ten-state tracking problem,
+the maximum entropy is $\log_2(10) \approx 3.322$ bits.
+
+### Mutual Information
+
+Mutual information measures the expected reduction in uncertainty
+about the target state after receiving a sensor measurement.
+
+$$
+I(X;Y) = H(X) - H(X \mid Y)
+$$
+
+An equivalent formulation is used for computation.
+
+$$
+I(X;Y) = H(Y) - H(Y \mid X)
+$$
+
+Given a predicted belief and a sensor observation matrix, both
+quantities can be computed before acquiring a measurement.
+
+### Expected MAP Accuracy
+
+The maximum a posteriori (MAP) estimator selects the state with
+the highest posterior probability.
+
+The expected probability of correctly identifying the target
+position after a measurement is
+
+$$
+A = \sum_y \max_x \left[ p(x)p(y \mid x) \right].
+$$
+
+Comparing this quantity with mutual information allows us to
+investigate whether maximizing expected uncertainty reduction
+also maximizes expected tracking accuracy.
+
 ## Research Questions
 
 - Does maximizing expected information gain improve tracking accuracy?
