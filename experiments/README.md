@@ -153,3 +153,128 @@ information needed to correct persistent estimation errors.
 The results describe a single realization of the stochastic
 process. Monte Carlo simulations are required to assess the
 average performance and variability of each strategy.
+
+## 3. Monte Carlo Simulation
+
+### Objective
+
+Evaluate the average performance and reliability of the three
+sensor selection strategies across independent target trajectories.
+
+### Execution
+
+Generate the simulation results.
+
+```bash
+python -m experiments.monte_carlo
+```
+
+Compute paired statistics and generate the figures.
+
+```bash
+python -m experiments.analyze_monte_carlo
+```
+
+The statistical analysis uses the saved simulation results and
+can be repeated without rerunning the simulations.
+
+### Experimental Setup
+
+| Parameter | Value |
+|---|---:|
+| Independent trajectories | 1,000 |
+| Time steps per trajectory | 100 |
+| Movement probability | 0.2 |
+| Acoustic sensor accuracy | 0.8 |
+| Random seeds | 43-1042 |
+| Initial belief | Uniform |
+
+Each policy is evaluated on the same set of target trajectories,
+acoustic noise samples and MAP tie-breaking samples.
+
+### Results
+
+| Metric | Greedy MI | Alternating | Greedy MAP |
+|---|---:|---:|---:|
+| Mean accuracy | 50.10% | 85.30% | 80.02% |
+| Standard deviation | 4.87% | 6.89% | 28.55% |
+| Median accuracy | 50.00% | 87.00% | 94.00% |
+| Mean expected accuracy | 50.00% | 85.13% | 80.13% |
+| Mean MI (bits) | 0.7567 | 0.5959 | 0.7534 |
+| Mean posterior entropy (bits) | 1.0000 | 0.5997 | 0.7303 |
+| Distance sensor usage | 100.00% | 50.00% | 90.94% |
+| Mean longest side error (steps) | 5.92 | 3.50 | 15.71 |
+
+![Monte Carlo results](../results/figures/monte_carlo.png)
+
+The left panel shows the empirical cumulative distribution of
+tracking accuracy across trajectories.
+
+The right panel compares Alternating with Greedy MI on each
+shared trajectory. Each point represents one simulation scenario.
+The red marker indicates the mean paired difference.
+
+### Paired Statistical Comparison
+
+Accuracy differences were computed separately for each shared
+trajectory. Approximate 95% confidence intervals were calculated
+using the standard error of the paired differences.
+
+$$
+\bar{D} \pm 1.96 \frac{s_D}{\sqrt{N}}
+$$
+
+Here, $D$ represents the difference in tracking accuracy between
+two policies, and $N$ is the number of independent trajectories.
+
+All differences are expressed in percentage points.
+
+| Comparison | Mean difference | 95% confidence interval |
+|---|---:|---:|
+| Alternating - Greedy MI | +35.20 | [34.69, 35.72] |
+| Greedy MAP - Greedy MI | +29.93 | [28.13, 31.72] |
+| Alternating - Greedy MAP | +5.28 | [3.59, 6.96] |
+
+### Tracking Reliability
+
+| Event | Greedy MI | Alternating | Greedy MAP |
+|---|---:|---:|---:|
+| Perfect tracking | 0 | 0 | 104 |
+| Zero accuracy | 0 | 0 | 23 |
+| Accuracy below 50% | 448 | 0 | 143 |
+| At least 50 consecutive side errors | 0 | 0 | 116 |
+| At least 90 consecutive side errors | 0 | 0 | 62 |
+
+Greedy MAP achieved the highest median accuracy and outperformed
+Alternating on 714 of the 1,000 trajectories.
+
+However, its occasional prolonged estimation errors substantially
+reduced its mean accuracy. Alternating achieved higher average
+accuracy with considerably lower variability.
+
+### Key Findings
+
+- Greedy MI achieved the highest mean mutual information and the
+  lowest mean tracking accuracy.
+
+- Alternating achieved higher accuracy and lower mean mutual
+  information than Greedy MI on all 1,000 simulated trajectories.
+
+- Greedy MAP frequently achieved excellent accuracy but was
+  vulnerable to persistent errors in estimating the target's side.
+
+- Mean expected accuracy closely matched empirical accuracy for
+  all three policies across the complete set of simulations.
+
+These results apply to the specified motion model and sensor
+reliability. The influence of these parameters is investigated
+through sensitivity analysis.
+
+### Output Files
+
+| File | Description |
+|---|---|
+| [monte_carlo_runs.csv](../results/tables/monte_carlo_runs.csv) | Per-trajectory performance metrics |
+| [monte_carlo_summary.csv](../results/tables/monte_carlo_summary.csv) | Aggregate performance statistics |
+| [paired_comparisons.csv](../results/tables/paired_comparisons.csv) | Paired accuracy differences and confidence intervals |
+| [trajectory_statistics.csv](../results/tables/trajectory_statistics.csv) | Tracking reliability statistics |

@@ -258,11 +258,33 @@ distance sensor.
 
 ## Evaluation
 
-The strategies will be evaluated through Monte Carlo simulations
-under different sensor reliabilities and target transition probabilities.
+The sensor selection strategies are evaluated using Monte Carlo
+simulations with shared target trajectories.
 
-The analysis will consider both estimation accuracy and posterior
-uncertainty.
+The evaluation considers tracking accuracy, mutual information,
+posterior entropy and the duration of consecutive side estimation
+errors.
+
+### Main Results
+
+Under the default parameters, 1,000 independent tracking
+trajectories were simulated.
+
+| Strategy | Mean accuracy | Mean MI (bits) |
+|---|---:|---:|
+| Greedy MI | 50.10% | 0.7567 |
+| Alternating | 85.30% | 0.5959 |
+| Greedy MAP | 80.02% | 0.7534 |
+
+![Monte Carlo comparison](results/figures/monte_carlo.png)
+
+Alternating achieved higher tracking accuracy and lower mean
+mutual information than Greedy MI on every simulated trajectory
+under the default parameters.
+
+The mean accuracy improvement was 35.20 percentage points,
+with an approximate 95% confidence interval of [34.69, 35.72]
+percentage points.
 
 ## Experiments
 
