@@ -11,6 +11,16 @@ tracking accuracy.
 The target is modeled as a Hidden Markov Model (HMM), and its position
 is estimated using Bayesian filtering.
 
+## Tracking Example
+
+The following figure compares three sensor selection strategies
+on the same simulated target trajectory.
+
+![Tracking comparison](results/figures/single_run.png)
+
+The complete experimental setup and interpretation are available
+in the [Experiments README](experiments/README.md).
+
 ## Problem Setup
 
 A target moves along a one-dimensional discrete space consisting of

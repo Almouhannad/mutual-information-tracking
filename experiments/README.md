@@ -79,3 +79,77 @@ $$
 This example demonstrates that maximizing immediate mutual information
 does not necessarily maximize mean tracking accuracy over a finite
 time horizon.
+
+## 2. Single-Run Tracking Simulation
+
+```bash
+python -m experiments.single_run
+```
+
+### Objective
+
+Investigate the behavior of different sensor selection strategies
+along a shared target trajectory.
+
+### Experimental Setup
+
+All strategies are evaluated using the same target trajectory,
+acoustic sensor noise samples and MAP tie-breaking samples.
+
+Each strategy maintains its own belief distribution and selects
+a sensor independently at each time step.
+
+| Parameter | Value |
+|---|---:|
+| Time steps | 100 |
+| Random seed | 42 |
+| Movement probability | 0.2 |
+| Acoustic sensor accuracy | 0.8 |
+| Initial belief | Uniform |
+
+### Results
+
+| Metric | Greedy MI | Alternating | Greedy MAP |
+|---|---:|---:|---:|
+| Empirical accuracy | 49.00% | 89.00% | 42.00% |
+| Mean expected accuracy | 50.00% | 86.24% | 84.73% |
+| Mean mutual information (bits) | 0.7638 | 0.5929 | 0.7669 |
+| Mean posterior entropy (bits) | 1.0000 | 0.5611 | 0.5958 |
+| Distance sensor usage | 100% | 50% | 94% |
+
+![Single-run tracking comparison](../results/figures/single_run.png)
+
+### Discussion
+
+Greedy MI selected the distance sensor at every time step.
+The posterior entropy remained equal to one bit, consistent
+with the theoretical analysis of symmetric ambiguity.
+
+The alternating strategy achieved the highest accuracy in this
+particular simulation, despite having the lowest mean mutual
+information.
+
+Greedy MAP exhibited two prolonged intervals of incorrect
+side estimation.
+
+| Start | End | Duration |
+|---:|---:|---:|
+| 36 | 60 | 25 steps |
+| 67 | 99 | 33 steps |
+
+Both intervals began when the target crossed the reference point.
+
+An incorrect acoustic measurement at step 38 reinforced the
+incorrect belief about the target's side. During the second
+interval, the acoustic sensor was never selected.
+
+All 58 position estimation errors made by Greedy MAP were
+associated with incorrect side estimates.
+
+This example illustrates how a sensor selection strategy that
+optimizes immediate expected accuracy can fail to acquire
+information needed to correct persistent estimation errors.
+
+The results describe a single realization of the stochastic
+process. Monte Carlo simulations are required to assess the
+average performance and variability of each strategy.
