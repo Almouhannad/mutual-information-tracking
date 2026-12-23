@@ -58,9 +58,16 @@ def generate_scenario(
 
 
 def map_estimate(belief: np.ndarray, sample: float) -> int:
-    """Return a MAP estimate with random tie-breaking."""
+    """Return a MAP estimate with tolerance-aware random tie-breaking."""
 
-    candidates = np.flatnonzero(belief == belief.max())
+    candidates = np.flatnonzero(
+        np.isclose(
+            belief,
+            belief.max(),
+            rtol=0.0,
+            atol=1e-12,
+        )
+    )
 
     index = candidates[int(sample * len(candidates))]
 
