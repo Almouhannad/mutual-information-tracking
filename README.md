@@ -200,11 +200,51 @@ also maximizes expected tracking accuracy.
 - How does target mobility influence sensor selection?
 - Can a simple uncertainty-based strategy outperform greedy mutual information maximization?
 
-## Planned Sensor Selection Strategies
+## Sensor Selection Strategies
 
-- Greedy mutual information maximization
-- Periodic sensor alternation
-- Uncertainty-based adaptive selection
+Three sensor selection strategies are implemented. Each strategy
+selects a single sensor before receiving the current measurement.
+
+### Greedy Mutual Information
+
+The sensor with the highest expected information gain is selected
+at each time step.
+
+$$
+a_t^* = \arg\max_a I(X_t; Y_t^{(a)})
+$$
+
+This strategy minimizes the expected posterior entropy for the
+current time step.
+
+### Alternating
+
+The sensors are selected according to a fixed periodic schedule.
+The distance sensor is used at even time steps and the acoustic
+sensor at odd time steps.
+
+This strategy provides a simple baseline that does not depend
+on the current belief.
+
+### Greedy MAP
+
+The sensor with the highest expected probability of correctly
+identifying the target position is selected.
+
+$$
+a_t^* = \arg\max_a \sum_y \max_x
+\left[ \bar{b}_t(x) P(y \mid x,a) \right]
+$$
+
+This strategy minimizes the expected classification error after
+the next measurement.
+
+Both greedy strategies optimize an immediate objective.
+Neither explicitly accounts for the effect of the current
+decision on future sensor selections.
+
+Ties between sensor scores are resolved in favor of the
+distance sensor.
 
 ## Evaluation
 
