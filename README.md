@@ -4,7 +4,7 @@
 
 At the default settings, alternating between the two sensors achieved **85.29%** mean tracking accuracy. Selecting the sensor with the highest immediate mutual information achieved **50.10%**. Alternating was more accurate and had lower mean mutual information on all 1,000 paired trajectories.
 
-[Project report source](report/main.tex) | [Experiments and data](experiments/README.md) | [Reproduction instructions](#reproduce-the-results)
+[Read the report (PDF)](report/main.pdf) | [LaTeX source](report/main.tex) | [Experiments and data](experiments/README.md) | [Reproduction instructions](#reproduce-the-results)
 
 ## The tracking problem
 
@@ -120,6 +120,6 @@ Motion, acoustic noise and MAP tie-breaking use separate random streams. Posteri
 | [experiments/](experiments/) | Reusable experiment scripts and plotting code |
 | [results/tables/](results/tables/) | Per-trajectory records, summaries and paired comparisons |
 | [results/figures/](results/figures/) | PNG previews and vector PDF figures |
-| [report/](report/) | LaTeX report |
+| [report/](report/) | LaTeX source and compiled PDF report |
 
 Multimodal Sensor Fusion and Navigation | Pázmány Péter Catholic University
