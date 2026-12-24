@@ -26,7 +26,7 @@
 \renewcommand{\arraystretch}{1.13}
 \raggedbottom
 
-% A short heading separates successive parts of a calculation.
+% Unnumbered headings within each section.
 \newcommand{\topic}[1]{%
   \par\addvspace{10pt}%
   {\large\bfseries #1\par}\nobreak
@@ -51,295 +51,354 @@
 \end{center}
 
 \textbf{Abstract.}
-A distance reading of three leaves two possible positions, $-3$ and $+3$.
-We use this ambiguity to ask whether the sensor that gives the most
-information also gives the best chance of identifying the target's position.
+A perfect distance sensor cannot distinguish $-3$ from $+3$. This study
+examines how such ambiguity affects sensor selection in a ten-state
+hidden Markov model.
 
-At the default settings of our model, maximizing immediate mutual
-information (MI) leads to measuring distance at every step. We show
-why the expected accuracy stays at 50\%. In 1,000 simulations, mean
-accuracy was 50.10\% for this policy and 85.29\% for a policy that
-alternated between distance and a noisy indication of the target's side.
+At the default parameters, maximizing immediate mutual information (MI)
+selects distance at every step. Symmetry then limits expected tracking
+accuracy to 50\%. In 1,000 paired simulations, mean accuracy was 50.10\%
+for this policy and 85.29\% for a policy that alternated distance
+measurements with noisy observations of the target's side.
 
-\section{Tracking a target on a line}
+\section{Tracking model and objective}
 
-The target starts at one of ten equally likely positions,
+The sensor management problem in Lecture~3 compares sensors by expected
+information gain~\cite[slides 56--64]{mi}. We evaluate that criterion
+using the fraction of steps at which the estimated position equals
+the true position $X_t$. An estimate of $+3$ counts as an error if
+the target is at $-3$.
+
+\topic{Target motion}
+
+The initial position is uniform over the ordered set
 \[
   \mathcal X=\{-5,-4,-3,-2,-1,+1,+2,+3,+4,+5\}.
 \]
-The origin is a reference point. The target can move directly between
-$-1$ and $+1$. An estimate counts as correct only if both its distance
-and its sign match the true position $X_t$.
+The origin is a reference point. The positions $-1$ and $+1$ are
+neighbors, so crossing the origin takes one step.
 
-\topic{How the target moves}
+At each transition the target attempts to move left or right with
+probability $p/2$ each. It otherwise stays in place. An outward attempt
+at an endpoint is blocked. With the default $p=0.20$, the probability
+of staying at $+3$ is $0.80$, while at $+5$ it is $0.80+0.10=0.90$.
 
-The target attempts to move left or right with probability $p/2$ each.
-With probability $1-p$ it stays in place. An outward move at an endpoint is blocked.
+The transition matrix $P$ has current states in rows and next states
+in columns. It is symmetric, so its columns sum to one just as its rows
+do. For the uniform distribution $\pi(x)=1/10$,
+\[
+  (\pi P)(x)=\sum_z \pi(z)P(z,x)
+            =\frac{1}{10}\sum_z P(z,x)=\frac{1}{10}.
+\]
+Thus the position remains uniformly distributed before conditioning on
+measurements. Each of the five distances has probability $2/10=1/5$.
 
-For example, at the default $p=0.20$, the chance of staying at $+3$
-is $0.80$. At $+5$ this probability rises to $0.80+0.10=0.90$.
+\topic{Measurement model}
 
-\topic{What we can measure}
-
-At each step we choose one sensor before seeing its reading. The \textbf{distance sensor}
-gives the exact value $D_t=|X_t|$. The \textbf{acoustic sensor} reports
-a sign $S_t\in\{-1,+1\}$. It gives the correct sign with probability $q$,
-which is $0.80$ by default. Its errors are independent across time and
-independent of the target's motion.
-
-\topic{Three ways to choose a sensor}
-
-\textbf{Greedy MI} maximizes the expected reduction in uncertainty about $X_t$~\cite{mi}.
-
-\textbf{Greedy MAP} chooses the sensor with the highest chance of a correct
-position estimate at this step. Both greedy policies favor distance in a tie.
-
-\textbf{Alternating} uses distance on even steps and the acoustic sensor on odd steps,
-starting with distance at $t=0$.
+At each step the policy selects one sensor before seeing its reading.
+The distance sensor returns $D_t=|X_t|$ exactly. The acoustic sensor
+reports a sign $S_t\in\{-1,+1\}$, correct with probability $q$.
+Acoustic errors are independent across time and independent of motion.
+The default is $q=0.80$.
 
 \newpage
-\section{How to compare sensors before taking a reading}
+\section{Bayesian filtering and position estimation}
 
-All three policies use the same Bayesian filter for a hidden Markov
-model~\cite{hmm}. The filter keeps a probability for each position.
-We call this distribution the \emph{belief}.
+All policies use the same forward algorithm for a discrete hidden Markov
+model~\cite[slides 11--13 and 21--23]{hmm}. The filter stores a probability
+for each position. This distribution, the \emph{belief}, summarizes the
+past readings available to the policy.
 
-\topic{Predict the position}
+\topic{Prediction}
 
-Let $P(z,x)$ be the probability of going from $z$ to $x$ in one step.
-At $t=0$ we start with $b(x)=1/10$. At later steps, we use the previous
-posterior $b_{t-1}$ to predict the current position.
+At $t=0$ the belief is uniform. At later steps, $b_{t-1}$ denotes the
+posterior after the previous reading. In row vector notation, the predicted
+belief $b$ at the current step is
 \[
-  b(x)=\sum_z b_{t-1}(z)\,P(z,x).
+  b=b_{t-1}P,\qquad
+  b(x)=\sum_{z\in\mathcal X} b_{t-1}(z)\,P(z,x).
 \]
-Each term accounts for one possible starting position $z$.
+Each term accounts for a different position $z$ from which the target
+could have reached $x$.
 
-\topic{Consider each possible reading}
+\topic{Observation probabilities and Bayesian update}
 
-For sensor $a$, let $B_a(x,y)$ be the probability of reading $y$ at
-position $x$. The product $b(x)B_a(x,y)$ is the probability that the
-target is at $x$ \emph{and} the sensor reports $y$.
+For a candidate sensor $a$, let $Y_a$ denote its reading at this step.
+The observation matrix has entries
+$B_a(x,y)=\Pr(Y_a=y\mid X_t=x)$. Each row describes the distribution
+of readings at one position.
 
-To find the probability of reading $y$, we sum these products over
-all positions. To update the belief after seeing $y$, we divide each
-product by that sum.
+Under the predicted belief, the joint probability of position $x$ and
+reading $y$ is $J_a(x,y)=b(x)B_a(x,y)$. Summing over the positions in
+column $y$ gives the marginal probability of the reading
 \[
-  \underbrace{m_a(y)=\sum_x b(x)B_a(x,y)}_{\text{Probability of the reading}}
-  \qquad\qquad
-  \underbrace{b_t(x\mid y)=\frac{b(x)B_a(x,y)}{m_a(y)}}_{\text{Posterior probability of position }x}
+  m_a(y)=\sum_x b(x)B_a(x,y),\qquad m_a=bB_a.
 \]
-We report the most probable position. This is the maximum a posteriori
-(MAP) estimate. We keep the entire posterior for the next prediction.
+Once the selected sensor returns $y$, Bayes' rule gives the posterior
+\[
+  b_t(x\mid y,a)=\frac{J_a(x,y)}{m_a(y)}
+      =\frac{b(x)B_a(x,y)}{\sum_z b(z)B_a(z,y)}.
+\]
+The maximum a posteriori (MAP) estimate is a position with the largest
+posterior probability. The filter retains the full posterior for the
+next prediction.
 
-\topic{What is the chance of a correct estimate?}
+\topic{Expected accuracy of a MAP estimate}
 
-After a reading, the largest posterior probability gives the chance
-that the MAP estimate is correct. Before the reading, we average over
-all possible readings with positive probability.
+Given $y$, the probability of a correct MAP estimate is
+$\max_x b_t(x\mid y,a)$. Before the reading, this probability must be
+averaged over the possible outcomes of sensor $a$.
 \begin{align*}
-  C_a(b)
-    &=\sum_{y:\,m_a(y)>0} m_a(y)\max_x b_t(x\mid y)\\
-    &=\sum_{y:\,m_a(y)>0} m_a(y)\max_x
-           \frac{b(x)B_a(x,y)}{m_a(y)}\\
-    &=\sum_y\max_x\bigl[b(x)B_a(x,y)\bigr].
+ C_a(b)
+   &=\sum_{y:\,m_a(y)>0}m_a(y)\max_x b_t(x\mid y,a)\\
+   &=\sum_{y:\,m_a(y)>0}m_a(y)\max_x\frac{J_a(x,y)}{m_a(y)}\\
+   &=\sum_y\max_x J_a(x,y).
 \end{align*}
-For a fixed $y$, the factor $m_a(y)$ is the same for all $x$. It
-cancels the denominator. This lets us score a sensor without knowing
-the true position.
-
-\topic{How much uncertainty will the reading remove?}
-
-Entropy measures uncertainty in bits. For a distribution $v$, we use
-$H(v)=-\sum_i v_i\log_2 v_i$, with $0\log_2 0=0$.
-The mutual information score is
-\[
-  I_a(b)=H(m_a)-\sum_x b(x)\,H\bigl(B_a(x,\cdot)\bigr).
-\]
-The first term measures the uncertainty in the reading. The second
-measures the uncertainty due to sensor noise alone, averaged over
-possible positions. The difference is the expected information about $X_t$.
+The denominator is constant across positions and cancels the weight
+outside the maximum. Zero-probability readings contribute zero. Thus
+\texttt{tracking/metrics.py} sums the column maxima of $J_a$ without
+using the true position.
 
 \newpage
-\section{Which sensor should we use after a reading of 1?}
+\section{Mutual information and sensor selection}
 
-Suppose the first distance reading is $D_0=1$. The target must be at $-1$ or $+1$.
-Both started with the same probability, so each now has probability $0.5$.
+\topic{Expected reduction in uncertainty}
 
-\topic{First, let the target move}
-
-With $p=0.20$, the target can reach $+1$ by staying at $+1$ or crossing
-from $-1$. There is only one way to reach $+2$.
-\begin{align*}
-  b(+1)&=0.5\times0.8+0.5\times0.1=0.45,\\
-  b(+2)&=0.5\times0.1=0.05.
-\end{align*}
-By symmetry, $b(-1)=0.45$ and $b(-2)=0.05$. Either side is equally
-likely, but the target is very likely to be one unit away.
-
-\topic{Option 1. Measure distance again}
-
-The probability of reading 1 is $0.45+0.45=0.90$. The probability of
-reading 2 is $0.05+0.05=0.10$. Either reading leaves two equally likely
-positions. The expected accuracy is
+For a discrete distribution $v$, entropy in bits is
 \[
-  C_D=0.90\times0.50+0.10\times0.50=0.50.
+  H(v)=-\sum_i v_i\log_2 v_i,\qquad 0\log_2 0=0.
 \]
-Let $H_2(u)$ denote the entropy of two possible outcomes with
-probabilities $u$ and $1-u$.
+For state $X$ and measurement $Y$, Lecture~3
+\cite[slides 54--55]{mi} gives
+\begin{equation}
+  I(X;Y)=H(X)-H(X\mid Y)=H(Y)-H(Y\mid X).
+  \label{eq:mi}
+\end{equation}
+The first difference measures the expected reduction in uncertainty
+about the position. In particular, $H(X\mid Y)$ averages the posterior
+entropy over all possible readings.
 
-Since the distance sensor is perfect, knowing the position removes
-all uncertainty about its reading. The information gain therefore
-equals the entropy of the two possible distance readings.
+The second difference avoids computing a separate posterior for every
+reading. Both terms follow from the predicted belief and the observation
+matrix, as in Lecture~3~\cite[slide 58]{mi}.
 
+\topic{Calculation from the observation matrix}
+
+For the sensor comparison, probabilities are conditional on the policy's
+measurement history. The state $X_t$ has distribution $b$, and the reading $Y_a$
+has distribution $m_a=bB_a$. Therefore $H(Y_a)=H(m_a)=H(bB_a)$.
+
+If the position were known to be $x$, the reading would follow row
+$B_a(x,\cdot)$. Averaging the entropy of these rows over the predicted
+positions gives
 \begin{align*}
-  I_D &= H_2(0.10) \\
-      &= -0.10\log_2(0.10)-0.90\log_2(0.90) \\
-      &\approx 0.469 \text{ bits}.
+  H(Y_a\mid X_t)
+    &=\sum_x \Pr(X_t=x)\,H(Y_a\mid X_t=x)\\
+    &=\sum_x b(x)\,H\bigl(B_a(x,\cdot)\bigr).
 \end{align*}
+Substitution into \eqref{eq:mi} gives the score in
+\texttt{tracking/information.py}.
+\begin{equation}
+  I_a(b)=I(X_t;Y_a)=H(m_a)-\sum_x b(x)\,H\bigl(B_a(x,\cdot)\bigr).
+  \label{eq:score}
+\end{equation}
+Every row of the distance matrix has entropy zero because only one
+reading is possible at each position. The acoustic rows contain $q$ and
+$1-q$ in either order. Denoting binary entropy by $H_2$, the scores become
+\[
+  I_D(b)=H(m_D),\qquad I_S(b)=H(m_S)-H_2(q).
+\]
 
-\topic{Option 2. Listen for the side}
+\topic{Selection policies}
 
-Suppose the acoustic sensor reports right ($+1$). With $q=0.80$,
-the likelihood of this reading is $0.80$ for each positive position
-and $0.20$ for each negative position.
+\textbf{Greedy MI} selects the sensor with the larger $I_a(b)$.
+\textbf{Greedy MAP} selects the one with the larger $C_a(b)$.
+Both policies evaluate only the current step and favor distance in a tie.
 
-\begin{center}
+\textbf{Alternating} measures distance on even steps, starting at $t=0$,
+and uses the acoustic sensor on odd steps. All three policies use MAP
+to estimate the position after each reading.
+
+\newpage
+\section{A one-step counterexample}
+
+An initial reading $D_0=1$ leaves probabilities $0.5$ at $-1$ and $+1$.
+The two sensor scores can then be compared under exactly the same
+predicted belief.
+
+\topic{Predicted position at the second step}
+
+The target can reach $+1$ by staying at $+1$ or by crossing from $-1$.
+It can reach $+2$ only by moving from $+1$. With $p=0.20$,
+\begin{align*}
+ b(+1)&=0.5\times0.8+0.5\times0.1=0.45,\\
+ b(+2)&=0.5\times0.1=0.05.
+\end{align*}
+By symmetry, $b(-1)=0.45$ and $b(-2)=0.05$. The probability of
+distance 1 is $0.45+0.45=0.90$. Each side still has probability $0.50$.
+
+\topic{Distance measurement}
+
+The two possible distances have probabilities $0.90$ and $0.10$.
+The distance is known exactly once the position is given. By
+\eqref{eq:score}, its information gain is
+\begin{align*}
+ I_D(b)&=H_2(0.10)\\
+       &=-0.10\log_2(0.10)-0.90\log_2(0.90)\\
+       &\approx 0.469\ \text{bits}.
+\end{align*}
+Either reading leaves two equally likely positions. Averaging the
+probability of a correct estimate over the two readings gives
+\[
+ C_D(b)=0.90\times0.50+0.10\times0.50=0.50.
+\]
+
+\topic{Acoustic measurement}
+
+Both signs are equally likely before the measurement, so $H(m_S)=1$ bit.
+At a known position, the reading still has entropy $H_2(0.80)$.
+\[
+ I_S(b)=1-H_2(0.80)\approx 1-0.722=0.278\ \text{bits}.
+\]
+The table shows the update for a reading of $+1$.
+\par
+{\centering
 \begin{tabular}{@{}lrrrr@{}}
-  \toprule
-  Position $x$ & $-2$ & $-1$ & $+1$ & $+2$ \\
-  \midrule
-  Predicted probability & 0.05 & 0.45 & 0.45 & 0.05 \\
-  Likelihood of a right reading & 0.20 & 0.20 & 0.80 & 0.80 \\
-  Product & 0.01 & 0.09 & 0.36 & 0.04 \\
-  Posterior given a right reading & 0.02 & 0.18 & \textbf{0.72} & 0.08 \\
-  \bottomrule
-\end{tabular}
-\end{center}
+ \toprule
+ Position $x$ & $-2$ & $-1$ & $+1$ & $+2$ \\
+ \midrule
+ Prediction $b(x)$ & 0.05 & 0.45 & 0.45 & 0.05 \\
+ Likelihood $B_S(x,+1)$ & 0.20 & 0.20 & 0.80 & 0.80 \\
+ Joint probability $J_S(x,+1)$ & 0.01 & 0.09 & 0.36 & 0.04 \\
+ Posterior $b_1(x\mid +1,S)$ & 0.02 & 0.18 & \textbf{0.72} & 0.08 \\
+ \bottomrule
+\end{tabular}\par}
 
-The products sum to $0.50$. Dividing each product by this sum gives
-the posterior. The best estimate is $+1$, with probability $0.36/0.50=0.72$.
-A left reading gives the same probability for $-1$. Hence $C_S=0.72$.
+The joint probabilities sum to $0.50$. The posterior probability of
+$+1$ is therefore $0.36/0.50=0.72$. A reading of $-1$ gives the same
+probability for $-1$. Thus $C_S(b)=0.5(0.72)+0.5(0.72)=0.72$.
 
-Before listening, both readings are equally likely, giving one bit
-of entropy. Sensor noise accounts for $H_2(0.80)\approx0.722$ bits.
-The information gain is $I_S=1-H_2(0.80)\approx0.278$ bits.
-
-\textbf{The choice.} Greedy MI selects distance ($0.469>0.278$ bits).
-Greedy MAP selects the acoustic sensor ($72\%>50\%$). We already have a
-good estimate of the distance. The sign is what we need most.
+Greedy MI selects distance, which provides about $0.191$ more bits.
+Greedy MAP selects the acoustic sensor, which increases expected
+accuracy by 22 percentage points. The belief already favors one
+distance, while the sign remains unresolved.
 
 \newpage
-\section{What happens over many steps?}
+\section{Tracking accuracy over multiple steps}
 
-At $t=0$ the five distances are equally likely. The distance sensor
-gives $\log_2 5\approx2.322$ bits. A sensor with two possible readings
-can give at most one bit. Greedy MI therefore starts with distance.
+\topic{A sufficient condition for repeated distance measurements}
 
-\topic{Why Greedy MI keeps choosing distance}
+The initial distance reading provides $\log_2 5\approx2.322$ bits.
+An acoustic reading provides at most one bit. Greedy MI therefore
+starts with distance.
 
-Imagine reflecting a whole path about the origin. Both paths have the
-same probability and produce exactly the same distance readings.
-As long as we measure only distance, observing $d$ leaves probability
-$1/2$ on each of $-d$ and $+d$.
+A path and its reflection about the origin have equal probability under
+the motion model. They also produce identical distance readings. After
+any sequence of distance measurements ending in $d$, the posterior
+assigns probability $1/2$ to each of $-d$ and $+d$.
 
-Prediction preserves this symmetry, so the acoustic score stays at
-$1-H_2(q)$. The distance score depends on the changes in the table below.
+Prediction preserves this symmetry. The acoustic score remains
+$1-H_2(q)$, while the distance score depends on the most recent distance.
 
 {\centering
 \begin{tabular}{@{}lccc@{}}
-  \toprule
-  Current distance & Decreases & Stays the same & Increases \\
-  \midrule
-  $1$ & $0$ & $1-p/2$ & $p/2$ \\
-  $2,3,4$ & $p/2$ & $1-p$ & $p/2$ \\
-  $5$ & $p/2$ & $1-p/2$ & $0$ \\
-  \bottomrule
+ \toprule
+ Current distance & Decreases & Stays the same & Increases \\
+ \midrule
+ $1$ & $0$ & $1-p/2$ & $p/2$ \\
+ $2,3,4$ & $p/2$ & $1-p$ & $p/2$ \\
+ $5$ & $p/2$ & $1-p/2$ & $0$ \\
+ \bottomrule
 \end{tabular}\par}
 
-At 1, crossing the origin preserves the distance. At 5, an outward move
-is blocked. In either case, the next distance has entropy $H_2(p/2)$.
+At distance 1, crossing the origin preserves the distance. At distance 5,
+an outward move is blocked. Both cases give entropy $H_2(p/2)$. At an
+interior distance, the probability $1-p/2$ splits into $1-p$ and $p/2$.
+This split cannot reduce entropy.
 
-In the middle, the probability $1-p/2$ splits into $1-p$ and $p/2$.
-Distinguishing these two outcomes cannot reduce the entropy.
-
-Greedy MI therefore keeps choosing distance for every possible path if
+With ties resolved in favor of distance, Greedy MI selects distance
+again after every possible reading if
 \begin{equation}
   H_2(p/2)\ \geq\ 1-H_2(q).
   \label{eq:threshold}
 \end{equation}
-At the default settings, $0.469>0.278$. Each reading leaves the same two
-equally likely signs. The argument repeats, giving Greedy MI \textbf{50\%
-expected accuracy} at every step.
+At the default settings, $0.469>0.278$. By induction the policy uses
+only distance. Each update leaves one bit of uncertainty and gives
+exactly 50\% expected accuracy.
 
-\topic{How well can Alternating do?}
-
-Before conditioning on readings, the target remains uniformly distributed.
-The transition matrix is symmetric, so its columns sum to one just like
-its rows. Starting with probability $1/10$ at each position gives
-$\sum_z (1/10)P(z,x)=1/10$ at each position again.
-
-On an acoustic step, try using the last measured distance and the new sign.
-All five distances are equally likely. Averaging the probabilities under
-\emph{Stays the same} over these distances gives the chance that the distance stays unchanged.
+For $p=0.20$, equality in \eqref{eq:threshold} defines the threshold
+$q_\ast\geq0.5$. Solving numerically gives
 \[
-  r(p)=\frac{2(1-p/2)+3(1-p)}{5}=1-0.8p.
+  H_2(q_\ast)=1-H_2(0.10)\approx0.531
+  \quad\Longrightarrow\quad q_\ast\approx0.8794.
 \]
-At the default settings, the distance stays the same with probability
-$0.84$. Independently, the sign is correct with probability $0.80$.
-Both must be correct, so the chance of success is $0.84\times0.80=0.672$.
+Above this threshold, Greedy MI can switch after a distance reading of 1 or 5.
 
-On a distance step, even guessing the sign gives $0.50$. Over the first
-two steps the expected accuracy is $(0.50+0.672)/2=\mathbf{58.6\%}$.
+\topic{A lower bound for periodic alternation}
 
-The same calculation holds for every pair of steps. MAP uses the full
-history and does at least as well in expectation. Thus 58.6\% is a
-lower bound over any even number of steps.
+A distance reading leaves at most two positions, so the probability of a
+correct MAP estimate is at least $1/2$.
+
+On acoustic steps, a simple estimator uses the last distance and the
+current sign. Each distance has probability $1/5$. Averaging the
+probabilities in the table gives the chance of an unchanged distance
+\[
+ r(p)=\Pr(D_t=D_{t-1})=\frac{2(1-p/2)+3(1-p)}{5}=1-0.8p.
+\]
+Acoustic errors are independent of motion. At the default settings, the
+probability of getting both distance and sign right is
+$r(p)q=0.84\times0.80=0.672$.
+
+MAP uses the full history and achieves at least this expected accuracy.
+Over any even number of steps, the two sensors are used equally often.
+The resulting lower bound is $(0.50+0.672)/2=\mathbf{58.6\%}$, already
+above the 50\% expected accuracy of Greedy MI.
 
 \newpage
-\section{Following one trajectory}
+\section{Simulation design and trajectory analysis}
 
-Figure~\ref{fig:single} follows one target under all three policies.
-At step 36 the target crosses from right to left. The trackers respond differently.
+The main experiment used 1,000 independent trajectories of 100 steps
+each, with seeds 43--1042 and the default parameters. For each seed,
+all policies shared the target path, the potential acoustic readings
+and the random draws used to resolve ties between position estimates.
+These three quantities came from separate random streams.
+
+We resolved ties uniformly among positions within $10^{-12}$ of the maximum
+posterior probability to prevent rounding errors from favoring one side.
+
+\topic{Persistent errors in the estimated side}
+
+A separate trajectory with seed 42 illustrates how errors can persist
+under Greedy MAP. The target crossed from right to left at step 36.
 
 \begin{minipage}{\linewidth}
   \centering
-  \includegraphics[width=\linewidth,height=11.05cm,keepaspectratio]{single_run}
-  \captionof{figure}{Seed 42, $p=0.20$, $q=0.80$. The black line shows
-  the true position. Each marker shows an estimate. The bottom panel
-  shows the probability Greedy MAP assigned to the true side. We use the
-  true position only for evaluation.}
+  \includegraphics[width=\linewidth,height=10.95cm,keepaspectratio]{single_run}
+  \captionof{figure}{A 100-step trajectory at $p=0.20$ and $q=0.80$.
+  The black line shows the true position. Each marker shows a position
+  estimate. The bottom panel gives the posterior probability that
+  Greedy MAP assigned to the true side, computed only for evaluation.}
   \label{fig:single}
 \end{minipage}
 
-\topic{Why did Greedy MAP miss 58 of the 100 positions?}
+\textbf{Steps 36--60.} After the crossing, the posterior still favored
+the right. At step 38 the acoustic sensor incorrectly reported right,
+raising the posterior probability of that side to about 90\%.
+Greedy MAP remained on the wrong side for 25 steps.
 
-\textbf{Steps 36--60.} After the crossing, Greedy MAP still favored the
-right. At step 38 an incorrect acoustic reading raised the probability
-of the right side to about 90\%. The tracker chose the wrong side for
-25 steps.
+\textbf{Steps 67--99.} The target crossed to the left again. For the
+remaining 33 steps, Greedy MAP used only distance. Every estimate
+matched the true distance and had the wrong sign.
 
-\textbf{Steps 67--99.} The target crossed left again. For 33 steps, Greedy MAP
-measured the distance exactly while placing the target on the wrong
-side. It took no acoustic readings during this interval.
-
-The two intervals account for all $25+33=58$ errors. Accuracy was
-42\% for Greedy MAP, 49\% for Greedy MI and 89\% for Alternating.
-
-\topic{Repeating the comparison}
-
-We generated 1,000 independent trajectories of 100 steps using seeds
-43--1042. For each seed, all policies shared three random streams,
-one each for motion, acoustic noise and MAP tie-breaking.
-
-We treated posterior probabilities within $10^{-12}$ of the maximum as
-tied. Choosing uniformly among them prevents rounding errors from
-favoring one side.
+These two intervals account for all $25+33=58$ errors. On this path,
+Greedy MAP achieved 42\% accuracy, Greedy MI 49\% and Alternating 89\%.
+The comparison across trajectories quantifies the impact of such errors.
 
 \newpage
-\section{Results over 1,000 paired trajectories}
+\section{Paired Monte Carlo results}
 
-Observed accuracy is the fraction of correct estimates. Expected accuracy
-is the average of the chosen sensor's score $C_a(b)$ before each reading.
+Observed accuracy is the fraction of correct estimates. Expected
+accuracy averages the chosen sensor's score $C_a(b)$ before each reading.
 
 {\centering\small
 \begin{tabular}{@{}lrrr@{}}
@@ -360,21 +419,21 @@ is the average of the chosen sensor's score $C_a(b)$ before each reading.
 \begin{minipage}{\linewidth}
   \centering
   \includegraphics[width=\linewidth,height=5.95cm,keepaspectratio]{monte_carlo}
-  \captionof{figure}{The curves show the fraction of runs at or below
-  each accuracy. Each dot compares Alternating with Greedy MI on one
-  trajectory. The cross shows the average difference.}
+  \captionof{figure}{Cumulative accuracy distributions and paired differences.
+  Each dot compares Alternating with Greedy MI on one trajectory.
+  The cross marks the mean difference.}
   \label{fig:paired}
 \end{minipage}
 
-\topic{How large was the advantage?}
+\topic{Paired differences in accuracy}
 
-Every dot lies in the upper left quadrant. On all 1,000 trajectories,
-Alternating had higher accuracy and lower mean information gain than Greedy MI.
+On all 1,000 trajectories, Alternating achieved higher accuracy and
+lower mean information gain than Greedy MI.
 
-Each trajectory gives one difference in accuracy, in percentage points.
-We compute the mean $\bar D$ and sample standard deviation $s_D$ of these
-1,000 differences. The approximate 95\% confidence interval for the mean
-is $\bar D\pm1.96\,s_D/\sqrt{1000}$.
+Each trajectory gives one accuracy difference in percentage points.
+Let $\bar\Delta$ and $s_\Delta$ be the mean and sample standard deviation
+of these differences. The approximate 95\% confidence interval for the
+mean is $\bar\Delta\pm1.96\,s_\Delta/\sqrt{1000}$.
 
 {\centering\small
 \begin{tabular}{@{}lrr@{}}
@@ -387,81 +446,69 @@ is $\bar D\pm1.96\,s_D/\sqrt{1000}$.
  \bottomrule
 \end{tabular}\par}
 
-\topic{Why did Greedy MAP have a lower mean despite more wins?}
+\topic{Frequency and magnitude of tracking errors}
 
-Greedy MAP beat Alternating 713 times by 8.38 points on average.
-Alternating won only 277 times, but by 40.57 points on average.
-Ten runs were tied.
+Greedy MAP led on 713 trajectories by 8.38 points on average. Alternating
+led on 277 by 40.57 points on average. Ten were tied. The larger margins
+gave Alternating the higher mean.
 
-In 116 runs, Greedy MAP stayed on the wrong side for at least 50 consecutive
-steps. In 23 of those runs, every position estimate was wrong.
+In 116 runs, Greedy MAP estimated the wrong side for at least 50
+consecutive steps. In 23 of those runs, every position estimate was wrong.
 
 \newpage
-\section{How motion and sensor reliability affect accuracy}
+\section{Sensitivity to motion and sensor reliability}
 
-We tested 50 combinations of $p$ and $q$, with 1,000 trajectories
-of 100 steps each. Every setting used seeds 1043--2042. Changing $p$
-can change the path even with the same random draws.
+Each of the 50 settings used 1,000 trajectories of 100 steps and seeds
+1043--2042. Changing $p$ can change the path even with the same random draws.
 
 \begin{minipage}{\linewidth}
   \centering
   \includegraphics[width=\linewidth,height=12.2cm,keepaspectratio]{sensitivity_accuracy}
-  \captionof{figure}{Mean accuracy in percent on a shared scale. Compare the
-  same cell across panels. Adjacent columns can represent different
-  changes in $q$.}
+  \captionof{figure}{Mean accuracy in percent. The three panels share a
+  color scale. Each cell represents one parameter setting. Equally
+  spaced columns can represent different changes in $q$.}
   \label{fig:accuracy}
 \end{minipage}
 
-\topic{A faster target can change the ranking}
+\topic{Effect of target motion}
 
 At $q=0.80$ and $p=0.20$, Alternating reached 85.07\% and Greedy MAP
-78.18\%. The seeds differ from those in the main experiment.
+78.18\%. This study used different seeds from the main experiment.
 
-Keeping $q$ fixed and raising $p$ to $0.60$ reversed the ranking.
-Greedy MAP reached 74.49\% and Alternating 66.90\%. Skipping distance
-readings costs more when the distance changes often.
+At $p=0.60$ with $q$ fixed, Greedy MAP led with 74.49\% against 66.90\%
+for Alternating. Frequent changes make skipping distance readings more costly.
 
-\topic{What if the acoustic sensor only guesses?}
+\topic{An uninformative acoustic sensor}
 
-At $q=0.50$ the sensor gives no information about the sign. The last distance is still the
-most likely one for all $p$ tested. Alternating has accuracy $1/2$ on
-distance steps and $r(p)/2$ on acoustic steps. Its expected average is
+At $q=0.50$ the sign remains a fair guess. For all $p$ tested, the last
+measured distance remains the most probable one. Alternating has expected accuracy
+$1/2$ on distance steps and $r(p)/2$ on acoustic steps, giving a mean of
 \[
   \frac{\tfrac12+\tfrac12 r(p)}{2}
-  =\frac{1+(1-0.8p)}{4}=0.50-0.20p.
+   =\frac{1+(1-0.8p)}{4}=0.50-0.20p.
 \]
-At $p=0.40$, this predicts 42\% for Alternating. We observed 41.70\%.
-
-With shared tie-breaking, all three policies had the same longest streak
-of side errors in each of the 5,000 paired runs at $q=0.50$.
+At $p=0.40$, the predicted accuracy was 42\% and the observed mean was 41.70\%.
+With shared tie-breaking, the longest sequence of wrong-side estimates
+had the same length for all policies in each of the 5,000 runs at $q=0.50$.
 
 \newpage
-\section{When does Greedy MI switch sensors?}
-
-At $p=0.20$, the minimum distance score in \eqref{eq:threshold} is $H_2(0.10)\approx0.469$ bits.
-We set the two scores equal and solve numerically for $q\geq0.5$.
-\[
-  1-H_2(q)=H_2(0.10)
-  \quad\Longrightarrow\quad H_2(q)\approx0.531
-  \quad\Longrightarrow\quad q\approx0.8794.
-\]
-Above this threshold, Greedy MI can switch after a distance reading of 1 or 5.
+\section{Sensor switching and interpretation}
 
 \begin{minipage}{\linewidth}
   \centering
-  \includegraphics[width=\linewidth,height=7.95cm,keepaspectratio]{sensitivity_policies}
-  \captionof{figure}{The top panel ranks unrounded mean accuracies. The lower
-  panel shows acoustic use by Greedy MI. The red line marks the boundary
-  predicted by \eqref{eq:threshold}.}
+  \includegraphics[width=\linewidth,height=7.8cm,keepaspectratio]{sensitivity_policies}
+  \captionof{figure}{The top panel ranks the unrounded means. The lower panel
+  shows acoustic use by Greedy MI. The red line marks the boundary in
+  \eqref{eq:threshold}.}
   \label{fig:policies}
 \end{minipage}
 
 Greedy MI used only distance in all 28 settings on the left. It used the
 acoustic sensor at least once in each of the 22 settings on the right.
 
-At $p=0.20$, raising $q$ from $0.87$ to $0.88$ increased acoustic use
-from 0\% to 2.292\% of steps. Accuracy rose from 49.671\% to 71.896\%.
-A sign reading can influence many later estimates through the updated belief.
+At $p=0.20$, increasing $q$ from $0.87$ to $0.88$ crossed the threshold
+$q_\ast\approx0.8794$. Acoustic use rose from 0\% to 2.292\% of steps.
+Mean accuracy rose from 49.671\% to 71.896\%.
 
 Alternating led in 24 settings, Greedy MAP in 15 and Greedy MI in two.
 The greedy policies tied for first in nine. These rankings are descriptive.
@@ -470,23 +517,34 @@ Greedy MI's two wins were by just 0.009 and 0.010 percentage points.
 \topic{Conclusion}
 
 Maximizing immediate mutual information does not guarantee the highest
-tracking accuracy. When the distance is predictable, even a noisy sign
-can help us distinguish two equally likely positions.
+tracking accuracy. A sign reading can distinguish two positions that
+distance alone leaves equally likely. Its effect can persist for many steps.
 
-Each policy forms its own beliefs. We cannot conclude that less information
-causes better tracking. We assumed symmetric motion, known sensors
-and equal costs. Other losses, such as squared error, could favor
-different choices.
+Each policy conditions on different readings. The results do not imply
+that less information causes better tracking. The model assumes symmetric
+motion, known sensor models, equal costs and exact-position scoring.
 
 \begingroup
 \small
 \begin{thebibliography}{2}
 \setlength{\itemsep}{2pt}
 \bibitem{mi}
-A. Horváth, \emph{Multisensor Fusion and Navigation}, Lecture 3, slides 54--64 and 71--72.
+A. Horváth, \emph{Multisensor Fusion and Navigation}, Lecture 3, slides 54--64.
 \bibitem{hmm}
-A. Horváth, \emph{Multisensor Fusion and Navigation}, Lecture 5, slides 11--22.
+A. Horváth, \emph{Multisensor Fusion and Navigation}, Lecture 5, slides 11--13 and 21--23.
 \end{thebibliography}
+
+\textbf{Disclosure of AI use.}
+I formulated the core mathematical models largely by hand using the course
+material. I used ChatGPT primarily to prototype and simplify the Python
+implementation, automate experiments with reusable scripts and write code
+to plot trajectories and compare policies. It also helped me check
+derivations, interpret results and draft and revise this report from my own
+notes and conclusions. I ran the experiments locally, reviewed the
+derivations and code for correctness, and verified the reported values and
+figures against the saved results. I take responsibility for the final
+work.
+\par
 \endgroup
 
 \end{document}

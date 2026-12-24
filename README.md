@@ -1,12 +1,12 @@
 # Does Maximizing Mutual Information Always Lead to Better Tracking Accuracy?
 
-**No.** In this model, a sensor can reveal the target's exact distance at every step and still leave its position ambiguous. A second, noisy sensor can resolve that ambiguity.
+This project compares three sensor selection policies in a ten-state hidden Markov model. A perfect distance sensor leaves the target's side ambiguous. A noisy acoustic sensor helps resolve that ambiguity.
 
 At the default settings, alternating between the two sensors achieved **85.29%** mean tracking accuracy. Selecting the sensor with the highest immediate mutual information achieved **50.10%**. Alternating was more accurate and had lower mean mutual information on all 1,000 paired trajectories.
 
 [Read the report (PDF)](report/main.pdf) | [LaTeX source](report/main.tex) | [Experiments and data](experiments/README.md) | [Reproduction instructions](#reproduce-the-results)
 
-## The tracking problem
+## Tracking model
 
 A target moves among ten ordered positions.
 
@@ -20,14 +20,34 @@ Only one measurement is available at each step. The policy has to choose the sen
 
 | Sensor | What it measures | What remains uncertain |
 |---|---|---|
-| Distance | Exact absolute position | Which side of the origin the target occupies |
-| Acoustic | Left or right, correct with probability $q$ | Distance and the reliability of this particular reading |
+| Distance | Exact distance from the origin | Which side of the origin the target occupies |
+| Acoustic | Left or right, correct with probability $q$ | Distance and whether the reported sign is correct |
 
 All policies use the same discrete Bayesian filter. It predicts the current position from the previous belief, then updates that prediction using the selected measurement. The estimate is a maximum a posteriori (MAP) position. A step counts as correct only if the estimate matches the true position, including its sign.
 
-## Why the objectives disagree
+## Sensor selection criteria
 
-Consider a uniform initial belief and a first distance reading of 1. After one prediction with $p=0.20$, the probabilities at positions $(-2,-1,+1,+2)$ are $(0.05,0.45,0.45,0.05)$. At $q=0.80$, the two sensors have different advantages.
+For the current position $X$ and a candidate reading $Y$, mutual information is the expected reduction in uncertainty about the position.
+
+$$
+I(X;Y)=H(X)-H(X\mid Y)=H(Y)-H(Y\mid X)
+$$
+
+The [implementation of mutual information](tracking/information.py) uses the last expression. If $b$ is the predicted belief and $B_a$ is the observation matrix of sensor $a$, then $bB_a$ is the distribution of readings. The conditional entropy is the average entropy of the rows of $B_a$, weighted by $b$.
+
+$$
+I_a(b)=H(bB_a)-\sum_x b(x)H\bigl(B_a(x,\cdot)\bigr)
+$$
+
+Expected MAP accuracy is the probability of estimating the exact position correctly. The [calculation](tracking/metrics.py) forms the joint distribution of positions and readings. It then sums the largest entry in each reading column.
+
+$$
+C_a(b)=\sum_y\max_x \bigl[b(x)B_a(x,y)\bigr]
+$$
+
+## A one-step counterexample
+
+With a uniform prior, an initial distance reading of 1 leaves equal probability on $-1$ and $+1$. After one prediction with $p=0.20$, the probabilities at positions $(-2,-1,+1,+2)$ are $(0.05,0.45,0.45,0.05)$. At $q=0.80$, the criteria select different sensors.
 
 | Next measurement | Expected information gain | Expected exact-position accuracy |
 |---|---:|---:|
@@ -54,7 +74,7 @@ Greedy MAP beat Alternating on 713 trajectories, yet its mean accuracy was lower
 
 [See one trajectory with persistent side errors](results/figures/single_run.png)
 
-## When does sensor choice change?
+## Sensitivity to motion and acoustic accuracy
 
 The sensitivity experiment varies $p$ and $q$ over 50 settings. Greedy MI selected only the distance sensor in 28 settings. Under a uniform initial belief, the following condition guarantees this behavior, where $H_2$ is binary entropy in bits.
 
@@ -121,5 +141,9 @@ Motion, acoustic noise and MAP tie-breaking use separate random streams. Posteri
 | [results/tables/](results/tables/) | Per-trajectory records, summaries and paired comparisons |
 | [results/figures/](results/figures/) | PNG previews and vector PDF figures |
 | [report/](report/) | LaTeX source and compiled PDF report |
+
+## Disclosure of AI use
+
+I formulated the core mathematical models largely by hand. I used ChatGPT to prototype and simplify the Python code, build reusable experiment and plotting scripts, check derivations and help draft and edit the report from my notes and conclusions. I ran the experiments locally, reviewed the mathematics and code for correctness, and verified the reported values and figures against the saved results. I take responsibility for the final work.
 
 Multimodal Sensor Fusion and Navigation | Pázmány Péter Catholic University
